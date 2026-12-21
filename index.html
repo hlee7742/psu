@@ -260,6 +260,18 @@
     border-bottom:2px solid transparent; margin-bottom:-1px;
   }
   .th-tab-btn.active{color:var(--navy); border-bottom-color:var(--navy);}
+  #confirm-message{white-space:pre-line;}
+  .bulk-bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#eef3fb; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0;}
+  .bulk-bar .btn-mini, .mt-toolbar .btn-mini{background:#fff; border:1px solid var(--line); border-radius:6px; padding:5px 11px; font-size:12.5px; cursor:pointer; color:var(--ink);}
+  .bulk-bar .btn-mini:hover, .mt-toolbar .btn-mini:hover{background:var(--gray-light);}
+  .mt-toolbar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 4px;}
+  .mt-toolbar input[type="text"]{padding:6px 10px; border:1px solid var(--line); border-radius:6px; font-size:13px; width:220px;}
+  .num-input{width:46px; text-align:center; padding:5px 4px; border:1px solid var(--line); border-radius:5px; font-size:13px; font-variant-numeric:tabular-nums;}
+  .name-input{width:100%; min-width:260px; box-sizing:border-box; padding:5px 8px; border:1px solid transparent; border-radius:5px; font-size:13.5px; background:transparent; font-family:inherit;}
+  .name-input:hover, .name-input:focus{border-color:var(--line); background:#fff;}
+  .import-panel{border:1.5px dashed var(--line); border-radius:8px; padding:14px 16px; max-width:760px; margin-top:10px;}
+  .import-panel label{display:block; font-size:13px; margin:6px 0;}
+  .import-group-row{font-size:13px; margin:4px 0;}
   .th-table{width:100%; border-collapse:collapse; background:#fff; font-size:13.5px;}
   .th-table th, .th-table td{padding:10px 12px; border-bottom:1px solid var(--line); text-align:left;}
   .th-table th{background:var(--gray-light); font-size:12px; text-transform:uppercase; letter-spacing:0.03em; color:var(--gray);}
@@ -535,17 +547,45 @@
 
   <!-- ---- Manage tests tab ---- -->
   <div id="tab-manage" class="hidden">
-    <h3 style="font-family:var(--serif);">Import a pre-built test</h3>
-    <p style="font-size:13px; color:var(--gray); max-width:680px;">The most reliable way to get a test onto this platform: if a test was built elsewhere (for example, by Claude directly in a chat, outside this app) and exported as a JSON file, load it here directly — no PDF processing, no console tricks, just a file. Select multiple files at once to import them all in one go. Importing with the same test ID as an existing test updates it in place.</p>
-    <input type="file" id="import-test-file" accept=".json" multiple>
-    <button class="btn btn-primary" id="import-test-btn" style="width:auto; padding:9px 20px; margin-left:8px;">Import test</button>
-    <div id="import-test-status" style="margin-top:8px; font-size:12.5px; color:var(--gray);"></div>
-
-    <h3 style="font-family:var(--serif); margin-top:28px;">Existing tests</h3>
-    <table class="th-table" style="margin-bottom:30px;">
-      <thead><tr><th>Title</th><th>R&amp;W M1</th><th>R&amp;W M2</th><th>Math M1</th><th>Math M2</th><th>Access</th><th>Exam PDF</th><th></th></tr></thead>
+    <h3 style="font-family:var(--serif);">Tests</h3>
+    <div id="tests-summary" style="font-size:13px; color:var(--gray);"></div>
+    <div class="mt-toolbar">
+      <input type="text" id="tests-filter" placeholder="Filter by title…">
+      <span style="font-size:12.5px; color:var(--gray);">Select:</span>
+      <button class="btn-mini" data-sel="all">All</button>
+      <button class="btn-mini" data-sel="none">None</button>
+      <button class="btn-mini" data-sel="open">Open</button>
+      <button class="btn-mini" data-sel="locked">Locked</button>
+      <span style="flex:1;"></span>
+      <button class="btn-mini" id="backup-all-btn" title="Download every test as one file you can restore from later">Back up all tests</button>
+      <button class="btn-mini" id="reload-tests-btn" title="Re-read the tests from the database">Reload from database</button>
+    </div>
+    <div id="bulk-bar" class="bulk-bar hidden">
+      <strong id="bulk-count" style="font-size:13px;"></strong>
+      <button class="btn-mini" data-bulk="open">Open to students</button>
+      <button class="btn-mini" data-bulk="lock">Lock</button>
+      <button class="btn-mini" data-bulk="export">Download selected</button>
+      <button class="btn-mini" data-bulk="delete" style="color:var(--red); border-color:var(--red);">Delete…</button>
+      <button class="btn-text" data-bulk="clear">Clear selection</button>
+    </div>
+    <div id="bulk-status" style="font-size:12.5px; color:var(--gray); min-height:18px; margin-bottom:4px;"></div>
+    <table class="th-table" style="margin-bottom:12px;">
+      <thead><tr><th style="width:28px;"><input type="checkbox" id="tests-select-all" title="Select all shown"></th><th style="width:56px;">No.</th><th>Title</th><th>R&amp;W M1</th><th>R&amp;W M2</th><th>Math M1</th><th>Math M2</th><th>Access</th><th>Exam PDF</th><th></th></tr></thead>
       <tbody id="tests-list-tbody"></tbody>
     </table>
+    <p style="font-size:12px; color:var(--gray); max-width:720px; margin:0 0 26px;">Tests are listed (and shown to students) in number order. Type a number in the <strong>No.</strong> box to put a test in position — it becomes the "[01]" at the front of the title — and edit the title right in the table. Changes save when you leave the box or press Enter.</p>
+
+    <h3 style="font-family:var(--serif); margin-top:10px;">Import tests</h3>
+    <p style="font-size:13px; color:var(--gray); max-width:720px;">Choose a <strong>.zip</strong> of test files (or several <strong>.json</strong> files, or a backup file). You'll see exactly what will be added, replaced and — if you tick it — removed before anything changes. A test with the same ID as an existing one is updated in place and keeps its current Open/Locked setting and exam PDF.</p>
+    <input type="file" id="import-test-file" accept=".json,.zip,application/zip,application/json" multiple>
+    <div id="import-test-status" style="margin-top:8px; font-size:12.5px; color:var(--gray);"></div>
+    <div id="import-panel" class="import-panel hidden">
+      <div id="import-groups"></div>
+      <div id="import-summary" style="font-size:13px; margin:8px 0; line-height:1.55;"></div>
+      <label><input type="checkbox" id="import-lock-new"> Lock the tests I'm adding (students can't start them until you open them)</label>
+      <label><input type="checkbox" id="import-remove-others"> Afterwards, <strong>delete every test that is not in this import</strong> (the list is shown before you confirm)</label>
+      <button class="btn btn-primary" id="import-test-btn" style="width:auto; padding:9px 22px; margin-top:8px;">Import</button>
+    </div>
 
     <h3 style="font-family:var(--serif); margin-top:28px;">Score conversion reference</h3>
     <p style="font-size:13px; color:var(--gray); max-width:680px;">Uses the same raw-to-scaled table applied in the Analysis tab's wrong-answer report — to upload or change that table, go to Analysis → Score conversion.</p>
@@ -1485,34 +1525,189 @@ async function loadAllRecordsIncludingInProgress(testId, bank){
 
   return submitted.concat(pseudoRecords);
 }
-const BANKS_CACHE_KEY = 'banksCacheV3';
-const BANKS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours -- long-lived on purpose; busted immediately on any bank edit below
-async function getStoredBanks(){
+// ---- Bank loading and caching ---------------------------------------------
+// Students only need the tests that are open to them (a few hundred KB), so the
+// landing page loads just those. The full set of banks (every test, locked or
+// not -- tens of MB) is loaded only when the teacher dashboard opens, and is
+// cached in IndexedDB because localStorage is far too small to hold it.
+// A failed or partial load is NEVER cached, so a bad moment (network blip,
+// database over its quota) can't leave a browser stuck on "No tests available".
+const BANKS_CACHE_KEY = 'banksCacheV4';                  // teacher: every bank (IndexedDB)
+const BANKS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;           // busted immediately on any bank edit below
+const STUDENT_BANKS_CACHE_KEY = 'banksStudentCacheV1';   // students: open banks only (localStorage)
+const STUDENT_BANKS_CACHE_TTL_MS = 15 * 60 * 1000;       // short, so lock/unlock changes reach students quickly
+let BANKS_ARE_FULL = false;     // true once ALL_BANKS_CACHE holds every bank (teacher view)
+let BANKS_LOAD_FAILED = false;  // true when the last load failed and nothing usable was cached
+// The old cache (banksCacheV3) could hold an empty list saved by a failed load; drop it.
+try{ localStorage.removeItem('banksCacheV3'); }catch(e){}
+
+function idbOpen(){
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open('psu-cache', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('kv'); };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbGet(key){
+  let db;
   try{
-    const raw = localStorage.getItem(BANKS_CACHE_KEY);
-    if(raw){
-      const cached = JSON.parse(raw);
-      if(cached && cached.at && (Date.now() - cached.at) < BANKS_CACHE_TTL_MS && Array.isArray(cached.banks)){
-        return cached.banks; // served entirely from the browser -- zero Supabase egress
+    db = await idbOpen();
+    return await new Promise((resolve, reject) => {
+      const q = db.transaction('kv').objectStore('kv').get(key);
+      q.onsuccess = () => resolve(q.result);
+      q.onerror = () => reject(q.error);
+    });
+  }catch(e){ return undefined; }
+  finally{ try{ if(db) db.close(); }catch(e){} }
+}
+async function idbSet(key, val){
+  let db;
+  try{
+    db = await idbOpen();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    return true;
+  }catch(e){ return false; }
+  finally{ try{ if(db) db.close(); }catch(e){} }
+}
+async function idbDel(key){
+  let db;
+  try{
+    db = await idbOpen();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }catch(e){ /* nothing to clear */ }
+  finally{ try{ if(db) db.close(); }catch(e){} }
+}
+function lsReadBanks(key, maxAgeMs){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw) return null;
+    const c = JSON.parse(raw);
+    if(c && c.at && Array.isArray(c.banks) && c.banks.length && (Date.now() - c.at) < maxAgeMs) return c.banks;
+  }catch(e){ /* corrupt or unavailable -- treat as no cache */ }
+  return null;
+}
+function lsWriteBanks(key, banks){
+  if(!banks || !banks.length) return;   // never cache an empty list
+  try{ localStorage.setItem(key, JSON.stringify({ at: Date.now(), banks })); }catch(e){ /* quota exceeded or unavailable -- fine, just no cache */ }
+}
+async function idbReadBanks(maxAgeMs){
+  const c = await idbGet(BANKS_CACHE_KEY);
+  if(c && c.at && Array.isArray(c.banks) && c.banks.length && (Date.now() - c.at) < maxAgeMs) return c.banks;
+  return null;
+}
+// Strict versions of backendList / backendGet: they THROW on any failure, so a
+// failed request can never be mistaken for "there are no tests".
+async function backendListStrict(prefix){
+  const url = `${SUPABASE_URL}/rest/v1/kv_store?key=like.${encodeURIComponent(prefix)}*&select=key`;
+  const res = await fetch(url, { headers: supabaseHeaders() });
+  const rows = await res.json();
+  if(!res.ok || !Array.isArray(rows)) throw new Error('list failed: HTTP ' + res.status);
+  return rows.map(r => r.key);
+}
+async function backendGetStrict(key){
+  const url = `${SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}&select=value`;
+  const res = await fetch(url, { headers: supabaseHeaders() });
+  const rows = await res.json();
+  if(!res.ok || !Array.isArray(rows)) throw new Error('get failed: HTTP ' + res.status);
+  return rows[0] ? rows[0].value : null;
+}
+// Every bank (teacher dashboard). Only a complete load is cached.
+async function getStoredBanks(){
+  const fresh = await idbReadBanks(BANKS_CACHE_TTL_MS);
+  if(fresh) return fresh;
+  try{
+    const keys = await backendListStrict('bank:');
+    const stored = [];
+    let complete = true;
+    for(let i = 0; i < keys.length; i += 4){
+      const vals = await Promise.all(keys.slice(i, i + 4).map(k => backendGetStrict(k)));
+      for(const val of vals){
+        if(!val){ complete = false; continue; }
+        try{ stored.push(JSON.parse(val)); }catch(e){ complete = false; }
       }
     }
-  }catch(e){ /* corrupt/unavailable cache -- fall through to network */ }
-
-  const stored = [];
-  const keys = await backendList('bank:');
-  for(const k of keys){
-    const val = await backendGet(k);
-    if(val){ try{ stored.push(JSON.parse(val)); }catch(e){} }
+    if(complete && stored.length) await idbSet(BANKS_CACHE_KEY, { at: Date.now(), banks: stored });
+    return stored;
+  }catch(e){
+    console.error('Loading all tests failed', e);
+    const stale = await idbReadBanks(Infinity);   // an old copy beats nothing
+    if(stale) return stale;
+    BANKS_LOAD_FAILED = true;
+    return [];
   }
-  try{ localStorage.setItem(BANKS_CACHE_KEY, JSON.stringify({ at: Date.now(), banks: stored })); }catch(e){ /* quota exceeded or unavailable -- not fatal, just no caching this time */ }
-  return stored;
 }
-function invalidateBanksCache(){
-  try{ localStorage.removeItem(BANKS_CACHE_KEY); }catch(e){}
+// Only the tests open to students (landing page). The database does the
+// filtering, so locked tests are never downloaded.
+async function getStudentBanks(){
+  const fresh = lsReadBanks(STUDENT_BANKS_CACHE_KEY, STUDENT_BANKS_CACHE_TTL_MS);
+  if(fresh) return fresh;
+  try{
+    const url = `${SUPABASE_URL}/rest/v1/kv_store?key=like.${encodeURIComponent('bank:')}*&value=not.like.${encodeURIComponent('*"locked":true*')}&select=key,value`;
+    const res = await fetch(url, { headers: supabaseHeaders() });
+    const rows = await res.json();
+    if(!res.ok || !Array.isArray(rows)) throw new Error('open-tests query failed: HTTP ' + res.status);
+    const banks = [];
+    let complete = true;
+    for(const r of rows){
+      try{ const b = JSON.parse(r.value); if(b && !b.locked) banks.push(b); }catch(e){ complete = false; }
+    }
+    if(banks.length){
+      if(complete) lsWriteBanks(STUDENT_BANKS_CACHE_KEY, banks);
+      return banks;
+    }
+    // Nothing came back: don't trust it, double-check with the full list below.
+  }catch(e){
+    console.error('Loading open tests failed', e);
+    const stale = lsReadBanks(STUDENT_BANKS_CACHE_KEY, Infinity);
+    if(stale) return stale;
+  }
+  // Fallback: the old way (everything, then filter) -- heavier, but never wrong.
+  const all = await getStoredBanks();
+  const open = all.filter(b => !b.locked);
+  lsWriteBanks(STUDENT_BANKS_CACHE_KEY, open);
+  return open;
 }
-async function refreshBanksCache(){
-  const stored = await getStoredBanks();
-  ALL_BANKS_CACHE = [...TEST_BANKS, ...stored];
+async function invalidateBanksCache(){
+  try{ localStorage.removeItem(STUDENT_BANKS_CACHE_KEY); }catch(e){}
+  await idbDel(BANKS_CACHE_KEY);
+}
+// Loads run at most once at a time (the dashboard and init can both ask).
+let _fullBanksLoad = null, _studentBanksLoad = null;
+function refreshBanksCache(){
+  if(!_fullBanksLoad){
+    _fullBanksLoad = (async () => {
+      BANKS_LOAD_FAILED = false;
+      const stored = await getStoredBanks();
+      if(BANKS_LOAD_FAILED && ALL_BANKS_CACHE.length) return;   // keep what's already on screen
+      ALL_BANKS_CACHE = [...TEST_BANKS, ...stored];
+      BANKS_ARE_FULL = !BANKS_LOAD_FAILED;
+    })().finally(() => { _fullBanksLoad = null; });
+  }
+  return _fullBanksLoad;
+}
+function refreshStudentBanks(){
+  if(!_studentBanksLoad){
+    _studentBanksLoad = (async () => {
+      BANKS_LOAD_FAILED = false;
+      const open = await getStudentBanks();
+      ALL_BANKS_CACHE = [...TEST_BANKS, ...open];
+      BANKS_ARE_FULL = false;
+    })().finally(() => { _studentBanksLoad = null; });
+  }
+  return _studentBanksLoad;
 }
 // Fetches ONE bank directly from the database, bypassing ALL_BANKS_CACHE
 // entirely. Needed for correctness-critical operations (like recompute):
@@ -1530,12 +1725,12 @@ async function loadBankFresh(testId){
 }
 async function saveBank(bank){
   const ok = await backendSet('bank:'+bank.id, JSON.stringify(bank));
-  if(ok) invalidateBanksCache();
+  if(ok) await invalidateBanksCache();
   return ok;
 }
 async function deleteBank(bankId){
   await backendDelete('bank:'+bankId);
-  invalidateBanksCache();
+  await invalidateBanksCache();
 }
 
 /* =========================================================================
@@ -1571,12 +1766,32 @@ window.addEventListener('hashchange', applyAccessControl);
 /* =========================================================================
    LANDING
    ========================================================================= */
+// ---- Test numbering / ordering ("[01] Title" sorts first, in number order) ----
+const BANK_NUM_RE = /^\s*\[(\d+)\]\s*/;
+function bankNumber(b){ const m = String((b && b.title) || '').match(BANK_NUM_RE); return m ? parseInt(m[1], 10) : null; }
+function bankBareTitle(b){ return String((b && b.title) || '').replace(BANK_NUM_RE, ''); }
+function composeBankTitle(numText, name){
+  const nm = String(name || '').trim();
+  const n = parseInt(String(numText || '').trim(), 10);
+  if(isNaN(n) || n < 0) return nm;
+  return '[' + String(n).padStart(2, '0') + '] ' + nm;
+}
+function bankSortCmp(a, b){
+  const na = bankNumber(a), nb = bankNumber(b);
+  if(na !== null && nb !== null && na !== nb) return na - nb;
+  if(na !== null && nb === null) return -1;
+  if(na === null && nb !== null) return 1;
+  return String(a.title).localeCompare(String(b.title), undefined, { numeric: true, sensitivity: 'base' });
+}
 function populateTestSelect(){
   const sel = document.getElementById('test-select');
   const startBtn = document.getElementById('start-btn');
-  const availableToStudents = ALL_BANKS_CACHE.filter(b => !b.locked);
+  const sortedBanks_ = ALL_BANKS_CACHE.slice().sort(bankSortCmp);
+  const availableToStudents = sortedBanks_.filter(b => !b.locked);
   if(availableToStudents.length === 0){
-    sel.innerHTML = '<option value="">No tests available yet</option>';
+    sel.innerHTML = BANKS_LOAD_FAILED
+      ? '<option value="">Couldn\'t load tests \u2014 check your connection and reload the page</option>'
+      : '<option value="">No tests available yet</option>';
     startBtn.disabled = true;
   }else{
     sel.innerHTML = availableToStudents.map(b => `<option value="${b.id}">${b.title}</option>`).join('');
@@ -1586,7 +1801,7 @@ function populateTestSelect(){
   const prevVal = thSel.value;
   thSel.innerHTML = ALL_BANKS_CACHE.length === 0
     ? '<option value="">No tests yet</option>'
-    : ALL_BANKS_CACHE.map(b => `<option value="${b.id}">${b.title}${b.locked ? ' (locked)' : ''}</option>`).join('');
+    : sortedBanks_.map(b => `<option value="${b.id}">${b.title}${b.locked ? ' (locked)' : ''}</option>`).join('');
   if(prevVal && ALL_BANKS_CACHE.some(b=>b.id===prevVal)) thSel.value = prevVal;
 }
 
@@ -2729,8 +2944,9 @@ document.getElementById('submitted-back-btn').addEventListener('click', () => {
 /* =========================================================================
    TEACHER DASHBOARD — Results tab
    ========================================================================= */
-function openTeacherDashboard(){
+async function openTeacherDashboard(){
   showScreen('screen-teacher');
+  if(!BANKS_ARE_FULL){ await refreshBanksCache(); populateTestSelect(); }   // students' page only loads the open tests
   switchTeacherTab('results');
   const thSel = document.getElementById('th-test-select');
   loadDashboard(thSel.value || (ALL_BANKS_CACHE[0] && ALL_BANKS_CACHE[0].id));
@@ -3725,32 +3941,107 @@ document.getElementById('th-reset').addEventListener('click', async () => {
 /* =========================================================================
    TEACHER DASHBOARD — Manage Tests tab
    ========================================================================= */
+/* ---- Manage tests: list, numbering, bulk actions ---- */
+const MT = { selected: new Set(), filter: '', lastBackupAt: 0, busy: false };
+
 async function refreshTestsList(){
   await refreshBanksCache();
   populateTestSelect();
+  renderTestsTable();
+}
+
+// After changing banks in the database, keep the screen and the local cache in
+// step WITHOUT downloading every test again (the old way re-downloaded all of
+// them after each click). Only trusted when we held the complete list to begin with.
+async function afterBankChange(wasFull){
+  try{ localStorage.removeItem(STUDENT_BANKS_CACHE_KEY); }catch(e){}
+  if(wasFull){
+    BANKS_ARE_FULL = true; BANKS_LOAD_FAILED = false;
+    const stored = ALL_BANKS_CACHE.filter(b => !TEST_BANKS.some(t => t.id === b.id));
+    if(stored.length) await idbSet(BANKS_CACHE_KEY, { at: Date.now(), banks: stored });
+    else await idbDel(BANKS_CACHE_KEY);
+    populateTestSelect();
+    renderTestsTable();
+  }else{
+    await idbDel(BANKS_CACHE_KEY);
+    await refreshTestsList();
+  }
+}
+
+function mtStatus(msg){ const el = document.getElementById('bulk-status'); if(el) el.textContent = msg || ''; }
+
+function updateBulkBar(){
+  const ids = new Set(ALL_BANKS_CACHE.map(b => b.id));
+  MT.selected.forEach(id => { if(!ids.has(id)) MT.selected.delete(id); });
+  const n = MT.selected.size;
+  document.getElementById('bulk-bar').classList.toggle('hidden', n === 0);
+  document.getElementById('bulk-count').textContent = n + ' selected';
+  const shown = Array.from(document.querySelectorAll('#tests-list-tbody [data-sel-row]'));
+  const all = document.getElementById('tests-select-all');
+  all.checked = shown.length > 0 && shown.every(cb => cb.checked);
+  all.indeterminate = !all.checked && shown.some(cb => cb.checked);
+}
+
+function renderTestsTable(){
   const tbody = document.getElementById('tests-list-tbody');
   tbody.innerHTML = '';
-  ALL_BANKS_CACHE.forEach(bank => {
+  const q = MT.filter.trim().toLowerCase();
+  const banks = ALL_BANKS_CACHE.slice().sort(bankSortCmp);
+  const openCount = banks.filter(b => !b.locked).length;
+  document.getElementById('tests-summary').textContent =
+    banks.length + ' test' + (banks.length === 1 ? '' : 's') + ' — ' + openCount + ' open to students, ' + (banks.length - openCount) + ' locked';
+  banks.filter(b => !q || String(b.title).toLowerCase().includes(q)).forEach(bank => {
+    const isBuiltIn = TEST_BANKS.some(t => t.id === bank.id);
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${bank.title}</td>
+      <td><input type="checkbox" data-sel-row></td>
+      <td><input type="text" class="num-input" data-num inputmode="numeric" maxlength="3" placeholder="–"></td>
+      <td><input type="text" class="name-input" data-name></td>
       <td>${(bank.rwM1||[]).length}</td>
       <td>${(bank.rwM2||[]).length}</td>
       <td>${(bank.mathM1||[]).length}</td>
       <td>${(bank.mathM2||[]).length}</td>
-      <td><button class="btn-text" data-act="toggle-lock" style="${bank.locked ? 'color:var(--red);' : 'color:var(--green);'}">${bank.locked ? 'Locked (students can\'t start it)' : 'Open to students'}</button></td>
+      <td><button class="btn-text" data-act="toggle-lock" title="${bank.locked ? 'Locked: students can\'t start it. Click to open it to students.' : 'Open: students can start it. Click to lock it.'}" style="${bank.locked ? 'color:var(--red);' : 'color:var(--green);'}">${bank.locked ? 'Locked' : 'Open'}</button></td>
       <td>
         <input type="file" accept="application/pdf" data-pdf-input style="display:none;">
         <button class="btn-text" data-act="upload-pdf">${bank.hasExamPdf ? 'Replace PDF' : 'Upload PDF'}</button>
         ${bank.hasExamPdf ? ' <button class="btn-text" data-act="remove-pdf" style="color:var(--red);">Remove</button>' : ''}
         <span data-pdf-status style="font-size:11.5px; color:var(--gray); display:block;"></span>
       </td>
-      <td><button class="btn-text" data-act="edit">Edit</button> <button class="btn-text" data-act="export">Export JSON</button> <button class="btn-text" data-act="delete" style="color:var(--red);">Delete</button></td>
+      <td style="white-space:nowrap;"><button class="btn-text" data-act="edit">Edit</button> <button class="btn-text" data-act="export">Export JSON</button> <button class="btn-text" data-act="delete" style="color:var(--red);">Delete</button></td>
     `;
+    const numInput = tr.querySelector('[data-num]');
+    const nameInput = tr.querySelector('[data-name]');
+    const n = bankNumber(bank);
+    numInput.value = n === null ? '' : String(n).padStart(2, '0');
+    nameInput.value = bankBareTitle(bank);
+    const selCb = tr.querySelector('[data-sel-row]');
+    selCb.checked = MT.selected.has(bank.id);
+    selCb.addEventListener('change', () => {
+      if(selCb.checked) MT.selected.add(bank.id); else MT.selected.delete(bank.id);
+      updateBulkBar();
+    });
+    // number / title edits save when you leave the box or press Enter
+    const commit = async () => {
+      const newTitle = composeBankTitle(numInput.value, nameInput.value);
+      if(!nameInput.value.trim()){ nameInput.value = bankBareTitle(bank); return; }
+      if(newTitle === bank.title) return;
+      const wasFull = BANKS_ARE_FULL, oldTitle = bank.title;
+      bank.title = newTitle;
+      const ok = await backendSet('bank:' + bank.id, JSON.stringify(bank));
+      if(!ok){ bank.title = oldTitle; showBanner('Could not save the new title — check your connection.'); renderTestsTable(); return; }
+      await afterBankChange(wasFull);
+    };
+    [numInput, nameInput].forEach(inp => {
+      inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
+      inp.addEventListener('change', commit);
+    });
     tr.querySelector('[data-act="toggle-lock"]').addEventListener('click', async () => {
-      bank.locked = !bank.locked;
-      await saveBank(bank);
-      refreshTestsList();
+      const wasFull = BANKS_ARE_FULL, prev = !!bank.locked;
+      bank.locked = !prev;
+      const ok = await backendSet('bank:' + bank.id, JSON.stringify(bank));
+      if(!ok){ bank.locked = prev; showBanner('Could not change that test — check your connection.'); renderTestsTable(); return; }
+      await afterBankChange(wasFull);
     });
     const pdfInput = tr.querySelector('[data-pdf-input]');
     const pdfStatus = tr.querySelector('[data-pdf-status]');
@@ -3772,12 +4063,13 @@ async function refreshTestsList(){
           reader.onerror = () => reject(new Error('Could not read that file.'));
           reader.readAsDataURL(file);
         });
+        const wasFull = BANKS_ARE_FULL;
         const ok = await backendSet('examPdf:'+bank.id, base64);
         if(ok){
           bank.hasExamPdf = true;
-          await saveBank(bank);
+          await backendSet('bank:' + bank.id, JSON.stringify(bank));
           pdfStatus.textContent = 'Uploaded.';
-          refreshTestsList();
+          await afterBankChange(wasFull);
         }else{
           pdfStatus.textContent = 'Upload failed — the file may be too large for your Supabase project, or the connection dropped. Try a smaller/compressed PDF.';
         }
@@ -3790,10 +4082,11 @@ async function refreshTestsList(){
       removeBtn.addEventListener('click', async () => {
         const ok = await showConfirm(`Remove the exam PDF for "${bank.title}"? Students will no longer be able to download it.`);
         if(!ok) return;
+        const wasFull = BANKS_ARE_FULL;
         await backendDelete('examPdf:'+bank.id);
         bank.hasExamPdf = false;
-        await saveBank(bank);
-        refreshTestsList();
+        await backendSet('bank:' + bank.id, JSON.stringify(bank));
+        await afterBankChange(wasFull);
       });
     }
     tr.querySelector('[data-act="edit"]').addEventListener('click', () => loadBankIntoEditor(bank));
@@ -3804,77 +4097,346 @@ async function refreshTestsList(){
       a.href = url; a.download = slugify(bank.title) + '.json'; a.click();
       URL.revokeObjectURL(url);
     });
-    tr.querySelector('[data-act="delete"]').addEventListener('click', async () => {
+    const delBtn = tr.querySelector('[data-act="delete"]');
+    if(isBuiltIn) delBtn.disabled = true;
+    delBtn.addEventListener('click', async () => {
       const ok = await showConfirm(`Delete "${bank.title}"? This cannot be undone.`);
       if(!ok) return;
-      await deleteBank(bank.id);
-      refreshTestsList();
+      await deleteBanksById([bank.id]);
     });
     tbody.appendChild(tr);
   });
+  updateBulkBar();
 }
+
+// Deletes tests (and their exam PDFs) one by one; only forgets the ones the
+// database confirmed. Student results stay in the database untouched.
+async function deleteBanksById(ids){
+  const wasFull = BANKS_ARE_FULL;
+  let done = 0, failed = [];
+  for(const id of ids){
+    const bank = ALL_BANKS_CACHE.find(b => b.id === id);
+    if(!bank) continue;
+    mtStatus(`Deleting ${done + failed.length + 1} of ${ids.length}…`);
+    const ok = await backendDelete('bank:' + id);
+    if(!ok){ failed.push(bank.title); continue; }
+    await backendDelete('examPdf:' + id);
+    ALL_BANKS_CACHE = ALL_BANKS_CACHE.filter(b => b.id !== id);
+    MT.selected.delete(id);
+    done++;
+  }
+  await afterBankChange(wasFull);
+  mtStatus(`Deleted ${done} test${done === 1 ? '' : 's'}.` + (failed.length ? ` Could not delete: ${failed.join('; ')}.` : ''));
+}
+
+function downloadBanksFile(banks, label){
+  const payload = { kind: 'psu-backup', exportedAt: new Date().toISOString(), banks };
+  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `psu-${label}-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+document.getElementById('tests-filter').addEventListener('input', e => { MT.filter = e.target.value; renderTestsTable(); });
+document.getElementById('tests-select-all').addEventListener('change', e => {
+  document.querySelectorAll('#tests-list-tbody tr').forEach(tr => {
+    const cb = tr.querySelector('[data-sel-row]');
+    if(!cb) return;
+    cb.checked = e.target.checked;
+    cb.dispatchEvent(new Event('change'));
+  });
+});
+document.querySelectorAll('.mt-toolbar [data-sel]').forEach(btn => btn.addEventListener('click', () => {
+  const how = btn.dataset.sel;
+  const q = MT.filter.trim().toLowerCase();
+  ALL_BANKS_CACHE.forEach(b => {
+    if(q && !String(b.title).toLowerCase().includes(q)) return;
+    const hit = how === 'all' || (how === 'open' && !b.locked) || (how === 'locked' && !!b.locked);
+    if(how === 'none') MT.selected.delete(b.id);
+    else if(hit) MT.selected.add(b.id);
+  });
+  if(how === 'none') MT.selected.clear();
+  renderTestsTable();
+}));
+document.getElementById('backup-all-btn').addEventListener('click', () => {
+  const banks = ALL_BANKS_CACHE.filter(b => !TEST_BANKS.some(t => t.id === b.id));
+  if(!banks.length){ mtStatus('There are no tests to back up.'); return; }
+  downloadBanksFile(banks, 'all-tests-backup');
+  MT.lastBackupAt = Date.now();
+  mtStatus(`Backup of ${banks.length} tests downloaded. (To restore it later, use "Import tests" and choose that file.)`);
+});
+document.getElementById('reload-tests-btn').addEventListener('click', async () => {
+  mtStatus('Reloading from the database…');
+  await invalidateBanksCache();
+  BANKS_ARE_FULL = false;
+  await refreshTestsList();
+  mtStatus('Reloaded.');
+});
+document.querySelectorAll('#bulk-bar [data-bulk]').forEach(btn => btn.addEventListener('click', async () => {
+  if(MT.busy) return;
+  const act = btn.dataset.bulk;
+  const picked = ALL_BANKS_CACHE.filter(b => MT.selected.has(b.id)).sort(bankSortCmp);
+  if(act === 'clear'){ MT.selected.clear(); renderTestsTable(); return; }
+  if(!picked.length) return;
+  if(act === 'export'){
+    downloadBanksFile(picked, picked.length + '-tests');
+    mtStatus(`Downloaded ${picked.length} test${picked.length === 1 ? '' : 's'}.`);
+    return;
+  }
+  MT.busy = true;
+  try{
+    if(act === 'delete'){
+      const names = picked.slice(0, 12).map(b => '• ' + b.title).join('\n') + (picked.length > 12 ? `\n…and ${picked.length - 12} more` : '');
+      const warn = MT.lastBackupAt ? '' : '\n\nYou have not downloaded a backup in this session — consider cancelling and clicking "Back up all tests" first.';
+      const ok = await showConfirm(`Delete ${picked.length} test${picked.length === 1 ? '' : 's'}?\n${names}\n\nThis cannot be undone. Students' past results stay in the database.${warn}`, 'Delete');
+      if(ok) await deleteBanksById(picked.map(b => b.id));
+      return;
+    }
+    const wantLocked = act === 'lock';
+    const wasFull = BANKS_ARE_FULL;
+    const todo = picked.filter(b => !!b.locked !== wantLocked);
+    let done = 0, failed = 0;
+    for(const bank of todo){
+      mtStatus(`${wantLocked ? 'Locking' : 'Opening'} ${done + failed + 1} of ${todo.length}…`);
+      const prev = !!bank.locked;
+      bank.locked = wantLocked;
+      const ok = await backendSet('bank:' + bank.id, JSON.stringify(bank));
+      if(ok) done++; else { bank.locked = prev; failed++; }
+    }
+    await afterBankChange(wasFull);
+    mtStatus(`${wantLocked ? 'Locked' : 'Opened'} ${done} test${done === 1 ? '' : 's'}` + (picked.length - todo.length ? ` (${picked.length - todo.length} already were)` : '') + (failed ? `; ${failed} failed — try again.` : '.'));
+  }finally{ MT.busy = false; }
+}));
 
 let reviewQuestions = [];
 
-document.getElementById('import-test-btn').addEventListener('click', async () => {
+/* ---- Manage tests: import (zip / json / backup) with a preview ---- */
+const IMP = { groups: [] };   // [{name, banks:[{bank, file, backupLocked}], enabled}]
+
+async function readZipEntries(file){
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for(let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--){
+    if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('not a valid .zip file');
+  const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  let p = cdOff;
+  for(let n = 0; n < count; n++){
+    if(dv.getUint32(p, true) !== 0x02014b50) throw new Error('the .zip is damaged');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + elen + clen;
+    if(!name.endsWith('/')) entries.push({ name, method, csize, lho });
+  }
+  const files = [];
+  for(const e of entries){
+    if(!/\.json$/i.test(e.name)) continue;
+    const lnlen = dv.getUint16(e.lho + 26, true), lelen = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + lnlen + lelen;
+    const raw = buf.subarray(start, start + e.csize);
+    let data;
+    if(e.method === 0) data = raw;
+    else if(e.method === 8){
+      const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      data = new Uint8Array(await new Response(stream).arrayBuffer());
+    }else throw new Error('unsupported .zip compression');
+    files.push({ name: e.name, text: new TextDecoder().decode(data) });
+  }
+  return files;
+}
+
+// Turns one parsed JSON value into zero or more clean banks (or a reason it was skipped).
+function bankFromParsed(parsed, label, out, problems){
+  if(parsed && Array.isArray(parsed.banks)){      // a backup file
+    parsed.banks.forEach((b, i) => bankFromParsed(b, `${label} #${i + 1}`, out, problems));
+    return;
+  }
+  if(!parsed || !parsed.id || !parsed.title){ return 'skip'; }
+  const bank = {
+    id: parsed.id,
+    title: parsed.title,
+    rwModuleTimeLimitSec: parsed.rwModuleTimeLimitSec || 32*60,
+    mathModuleTimeLimitSec: parsed.mathModuleTimeLimitSec || 35*60,
+    rwM1: Array.isArray(parsed.rwM1) ? parsed.rwM1 : [],
+    rwM2: Array.isArray(parsed.rwM2) ? parsed.rwM2 : [],
+    mathM1: Array.isArray(parsed.mathM1) ? parsed.mathM1 : [],
+    mathM2: Array.isArray(parsed.mathM2) ? parsed.mathM2 : []
+  };
+  if(parsed.scored === false) bank.scored = false;
+  const total = bank.rwM1.length + bank.rwM2.length + bank.mathM1.length + bank.mathM2.length;
+  if(total === 0){ problems.push(`${label}: no questions`); return; }
+  out.push({ bank, file: label, total, backupLocked: !!parsed.locked });
+}
+
+async function loadImportSelection(){
   const fileInput = document.getElementById('import-test-file');
   const statusEl = document.getElementById('import-test-status');
   const files = Array.from(fileInput.files || []);
-  if(files.length === 0){ statusEl.textContent = 'Choose one or more JSON files first.'; return; }
-
-  const results = { imported: [], failed: [] };
-  for(let i=0; i<files.length; i++){
-    const file = files[i];
-    statusEl.textContent = files.length > 1
-      ? `Importing ${i+1} of ${files.length}: "${file.name}"…`
-      : 'Reading file…';
+  IMP.groups = [];
+  document.getElementById('import-panel').classList.add('hidden');
+  if(!files.length){ statusEl.textContent = ''; return; }
+  statusEl.textContent = 'Reading files…';
+  const byGroup = new Map();
+  const problems = [];
+  const add = (group, name, text) => {
+    let parsed;
+    try{ parsed = JSON.parse(text); }catch(e){ problems.push(`${name}: not valid JSON`); return; }
+    const list = [];
+    const r = bankFromParsed(parsed, name, list, problems);
+    if(r === 'skip') return;          // e.g. manifest.json — not a test
+    if(!byGroup.has(group)) byGroup.set(group, []);
+    byGroup.get(group).push(...list);
+  };
+  for(const f of files){
     try{
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if(!parsed.id || !parsed.title){
-        results.failed.push(`${file.name}: missing an "id" or "title" field`);
-        continue;
-      }
-      const bank = {
-        id: parsed.id,
-        title: parsed.title,
-        rwModuleTimeLimitSec: parsed.rwModuleTimeLimitSec || 32*60,
-        mathModuleTimeLimitSec: parsed.mathModuleTimeLimitSec || 35*60,
-        rwM1: Array.isArray(parsed.rwM1) ? parsed.rwM1 : [],
-        rwM2: Array.isArray(parsed.rwM2) ? parsed.rwM2 : [],
-        mathM1: Array.isArray(parsed.mathM1) ? parsed.mathM1 : [],
-        mathM2: Array.isArray(parsed.mathM2) ? parsed.mathM2 : []
-      };
-      if(parsed.scored === false) bank.scored = false; // practice set: no scaled score
-      const totalQs = bank.rwM1.length + bank.rwM2.length + bank.mathM1.length + bank.mathM2.length;
-      if(totalQs === 0){
-        results.failed.push(`${file.name}: no questions in rwM1/rwM2/mathM1/mathM2`);
-        continue;
-      }
-      const ok = await saveBank(bank);
-      if(ok){
-        results.imported.push(`${bank.title} (${totalQs}Q)`);
+      if(/\.zip$/i.test(f.name)){
+        const inner = await readZipEntries(f);
+        inner.forEach(x => {
+          const slash = x.name.indexOf('/');
+          add(slash > 0 ? x.name.slice(0, slash) : f.name, x.name, x.text);
+        });
       }else{
-        results.failed.push(`${file.name}: error saving to the database`);
+        add('selected files', f.name, await f.text());
       }
-    }catch(e){
-      results.failed.push(`${file.name}: not valid JSON (${e.message})`);
-    }
+    }catch(e){ problems.push(`${f.name}: ${e.message}`); }
   }
+  // later groups win when the same test appears twice; "corrections" always last
+  const names = Array.from(byGroup.keys()).sort((a, b) => {
+    const ca = /^correction/i.test(a) ? 1 : 0, cb = /^correction/i.test(b) ? 1 : 0;
+    return ca - cb || a.localeCompare(b);
+  });
+  IMP.groups = names.map(name => ({ name, banks: byGroup.get(name), enabled: !/^optional/i.test(name) }));
+  IMP.problems = problems;
+  statusEl.textContent = '';
+  if(!IMP.groups.length){
+    statusEl.textContent = 'No tests found in that selection.' + (problems.length ? ' ' + problems.join('; ') : '');
+    return;
+  }
+  document.getElementById('import-panel').classList.remove('hidden');
+  renderImportPlan();
+}
 
-  fileInput.value = '';
-  await refreshTestsList();
+function importPlan(){
+  const final = new Map();       // id -> {bank, group, backupLocked}
+  let dupes = 0;
+  IMP.groups.filter(g => g.enabled).forEach(g => g.banks.forEach(x => {
+    if(final.has(x.bank.id)) dupes++;
+    final.set(x.bank.id, { ...x, group: g.name });
+  }));
+  const existing = ALL_BANKS_CACHE.filter(b => !TEST_BANKS.some(t => t.id === b.id));
+  const existingIds = new Set(existing.map(b => b.id));
+  const adds = [], replaces = [];
+  final.forEach(x => (existingIds.has(x.bank.id) ? replaces : adds).push(x));
+  const others = existing.filter(b => !final.has(b.id)).sort(bankSortCmp);
+  return { final, adds, replaces, others, dupes };
+}
 
-  if(files.length === 1){
-    statusEl.textContent = results.imported.length
-      ? `Imported "${results.imported[0]}". Students will see it after reloading the page.`
-      : `Could not import that file — ${results.failed[0]}`;
-  }else{
-    let msg = `Imported ${results.imported.length} of ${files.length} test(s). Students will see them after reloading the page.`;
-    if(results.failed.length){
-      msg += ` ${results.failed.length} failed: ` + results.failed.join('; ');
+function renderImportPlan(){
+  const box = document.getElementById('import-groups');
+  box.innerHTML = '';
+  IMP.groups.forEach(g => {
+    const row = document.createElement('label');
+    row.className = 'import-group-row';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = g.enabled;
+    cb.addEventListener('change', () => { g.enabled = cb.checked; renderImportPlan(); });
+    row.appendChild(cb);
+    const note = /^correction/i.test(g.name) ? ' — replaces the same test from the other folders'
+               : /^optional/i.test(g.name) ? ' — extra tests, off by default' : '';
+    row.appendChild(document.createTextNode(` ${g.name} — ${g.banks.length} test${g.banks.length === 1 ? '' : 's'}${note}`));
+    box.appendChild(row);
+  });
+  const p = importPlan();
+  const lines = [];
+  lines.push(`<strong>${p.final.size}</strong> test${p.final.size === 1 ? '' : 's'} will be imported: <strong>${p.adds.length}</strong> new, <strong>${p.replaces.length}</strong> replacing an existing test.`);
+  if(p.dupes) lines.push(`${p.dupes} test${p.dupes === 1 ? ' appears' : 's appear'} in more than one folder; the one from the later folder is used.`);
+  lines.push(`<strong>${p.others.length}</strong> existing test${p.others.length === 1 ? ' is' : 's are'} not in this import` + (p.others.length ? ' (they stay unless you tick the delete box below).' : '.'));
+  if(IMP.problems && IMP.problems.length) lines.push('Skipped: ' + IMP.problems.map(x => x.replace(/&/g, '&amp;').replace(/</g, '&lt;')).join('; '));
+  document.getElementById('import-summary').innerHTML = lines.join('<br>');
+  document.getElementById('import-test-btn').disabled = p.final.size === 0;
+}
+
+document.getElementById('import-test-file').addEventListener('change', loadImportSelection);
+
+document.getElementById('import-test-btn').addEventListener('click', async () => {
+  if(MT.busy) return;
+  const statusEl = document.getElementById('import-test-status');
+  const p = importPlan();
+  if(!p.final.size) return;
+  const removeOthers = document.getElementById('import-remove-others').checked;
+  const lockNew = document.getElementById('import-lock-new').checked;
+  const toDelete = removeOthers ? p.others : [];
+  let msg = `Import ${p.final.size} test${p.final.size === 1 ? '' : 's'} (${p.adds.length} new, ${p.replaces.length} replacing existing).`;
+  if(toDelete.length){
+    msg += `\n\nThen DELETE ${toDelete.length} test${toDelete.length === 1 ? '' : 's'} that are not in this import:\n` +
+      toDelete.slice(0, 12).map(b => '• ' + b.title).join('\n') + (toDelete.length > 12 ? `\n…and ${toDelete.length - 12} more` : '') +
+      `\n\nThis cannot be undone. Students' past results stay in the database.` +
+      (MT.lastBackupAt ? '' : '\nYou have not downloaded a backup in this session — consider cancelling and clicking "Back up all tests" first.');
+  }
+  const ok = await showConfirm(msg, toDelete.length ? 'Import and delete' : 'Import');
+  if(!ok) return;
+
+  MT.busy = true;
+  const btn = document.getElementById('import-test-btn');
+  btn.disabled = true;
+  const wasFull = BANKS_ARE_FULL;
+  const failed = [];
+  let saved = 0;
+  try{
+    const list = Array.from(p.final.values()).sort((a, b) => bankSortCmp(a.bank, b.bank));
+    for(const x of list){
+      statusEl.textContent = `Importing ${saved + failed.length + 1} of ${list.length}: ${x.bank.title}…`;
+      const old = ALL_BANKS_CACHE.find(b => b.id === x.bank.id);
+      const bank = { ...x.bank };
+      if(old){
+        if(old.locked) bank.locked = true;            // keep the current Open/Locked setting
+        if(old.hasExamPdf) bank.hasExamPdf = true;    // and the exam PDF
+        if(old.scored === false && bank.scored === undefined) bank.scored = false;
+      }else if(lockNew || x.backupLocked){
+        bank.locked = true;
+      }
+      const okSave = await backendSet('bank:' + bank.id, JSON.stringify(bank));
+      if(!okSave){ failed.push(x.bank.title); continue; }
+      saved++;
+      const i = ALL_BANKS_CACHE.findIndex(b => b.id === bank.id);
+      if(i >= 0) ALL_BANKS_CACHE[i] = bank; else ALL_BANKS_CACHE.push(bank);
     }
-    statusEl.textContent = msg;
+    let deleted = 0;
+    if(toDelete.length && !failed.length){
+      for(const b of toDelete){
+        statusEl.textContent = `Removing old tests: ${deleted + 1} of ${toDelete.length}…`;
+        const okDel = await backendDelete('bank:' + b.id);
+        if(okDel){
+          await backendDelete('examPdf:' + b.id);
+          ALL_BANKS_CACHE = ALL_BANKS_CACHE.filter(t => t.id !== b.id);
+          MT.selected.delete(b.id);
+          deleted++;
+        }
+      }
+    }
+    await afterBankChange(wasFull);
+    let done = `Imported ${saved} of ${list.length} test${list.length === 1 ? '' : 's'}.`;
+    if(toDelete.length && failed.length) done += ' Nothing was deleted because some imports failed.';
+    else if(toDelete.length) done += ` Removed ${deleted} old test${deleted === 1 ? '' : 's'}.`;
+    if(failed.length) done += ` Failed: ${failed.join('; ')} — choose the files and import again to retry.`;
+    done += ' Students see the changes after reloading the page.';
+    statusEl.textContent = done;
+    if(!failed.length){
+      document.getElementById('import-test-file').value = '';
+      IMP.groups = [];
+      document.getElementById('import-panel').classList.add('hidden');
+      document.getElementById('import-remove-others').checked = false;
+    }
+  }finally{
+    MT.busy = false;
+    btn.disabled = false;
   }
 });
 
@@ -4727,9 +5289,20 @@ document.getElementById('save-test-btn').addEventListener('click', async () => {
     `;
     return;
   }
-  await refreshBanksCache();
+  if(window.location.hash === TEACHER_DIRECT_HASH){ await refreshBanksCache(); }
+  else{ await refreshStudentBanks(); }
   await loadScoreConversion();
   populateTestSelect();
+  if(BANKS_LOAD_FAILED && window.location.hash !== TEACHER_DIRECT_HASH){
+    // Couldn't reach the database: quietly try again a few times before giving up.
+    let tries = 0;
+    const retry = setInterval(async () => {
+      tries++;
+      await refreshStudentBanks();
+      populateTestSelect();
+      if(!BANKS_LOAD_FAILED || tries >= 4) clearInterval(retry);
+    }, 5000);
+  }
   if(window.location.hash === TEACHER_DIRECT_HASH){
     goToTeacherArea();
   }else if(studentGatePassed()){
